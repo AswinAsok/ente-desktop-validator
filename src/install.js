@@ -104,7 +104,7 @@ export async function install(
   assetPath,
   work,
   logs,
-  { reinstall = false } = {},
+  { reinstall = false, assumeInstalled = [] } = {},
 ) {
   await fs.mkdir(logs, { recursive: true });
   const root = installRoot(scenario, work);
@@ -205,7 +205,10 @@ export async function install(
         "dnf",
         ["--cacheonly", reinstall ? "reinstall" : "install", "-y", assetPath],
       ],
-      pacman: ["pacman", ["-U", "--noconfirm", assetPath]],
+      pacman: [
+        "pacman",
+        ["-U", "--noconfirm", ...pacmanAssumeArgs(assumeInstalled), assetPath],
+      ],
     };
     const [file, args] = commands[scenario.format];
     await command("sudo", ["-n", file, ...args], options);
@@ -213,8 +216,21 @@ export async function install(
   return {
     ...layout(root, scenario.platform),
     launchExecutable: layout(root, scenario.platform).executable,
+    ...(scenario.format === "pacman" && assumeInstalled.length
+      ? { assumedInstalledDependencies: [...assumeInstalled] }
+      : {}),
     dispose: async () => {},
   };
+}
+
+// Only a reviewed baseline may name dependencies it declares but no longer
+// needs; candidates always resolve their full declared dependency set.
+export function pacmanAssumeArgs(names = []) {
+  return names.flatMap((name) => {
+    if (!/^[a-z0-9@_+][a-z0-9@._+-]*$/.test(name))
+      throw new Error(`Invalid Pacman dependency name: ${name}`);
+    return ["--assume-installed", name];
+  });
 }
 
 export async function stopApp(app, processGroup) {

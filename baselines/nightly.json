@@ -6,6 +6,8 @@
   "tag_name": "photos-desktop-v1.7.29-beta",
   "version": "1.7.29-beta",
   "channel": "nightly",
+  "pacmanAssumeInstalled": ["http-parser"],
+  "pacmanAssumeInstalledReason": "This build declares electron-builder's default Pacman dependency http-parser, which current Arch and Arch Linux ARM repositories no longer provide. Electron bundles its own HTTP parser, and 2.0.0 drops the dependency. Applies to baseline installs only; baseline-launch must still pass.",
   "source": {
     "repository": "ente/ente",
     "tag": "photos-desktop-v1.7.29-beta",
