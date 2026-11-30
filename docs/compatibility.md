@@ -170,3 +170,55 @@ architecture, signature, runtime, offline and upgrade checks. It does not weaken
 fingerprint matching or accept unknown future source contracts. The archived
 September 8 baseline is unchanged. A source review permits testing and does not
 assert that any installed candidate or baseline passes.
+
+## Release candidate 2.0.0 review
+
+`profiles/2.0.0-rc.json` reviews source commit
+`e925c1c9e8ed4a42ba43abb24538be4091def6bb` and contract SHA-256
+`420668600b63085a62244ee5f4532c7620d0d4bde1f9c1c65280f1bb2ae0912c`.
+Application version is `2.0.0`; publishing tag is `photos-desktop-v2.0.0-rc`.
+
+The [source comparison](https://github.com/ente/ente/compare/e28d06e3ec6a66c35dd01744aa252ed2d65eeb1d...e925c1c9e8ed4a42ba43abb24538be4091def6bb)
+(3,287 commits) was reviewed for the installed-resource and external runtime
+contracts:
+
+- **FFmpeg moved.** `ffmpeg-static` is removed. `scripts/ffmpeg.js` stages
+  pinned `ente/ffmpeg-packaging` 9.0.2 builds into `build/ffmpeg`, which
+  Electron Builder copies to `resources/ffmpeg/ffmpeg[.exe]` (ffprobe is
+  filtered out). The main process passes that path to the FFmpeg worker. The
+  profile records this as `ffmpegDirectory: "ffmpeg"`; profiles without the
+  field keep the previous `app.asar.unpacked/node_modules/ffmpeg-static` path.
+  Windows ARM64 now has its own `windows-arm64` archive, so the x64 helper
+  exception is removed and native ARM64 is required. If the shipped binary is
+  still x64, the Windows ARM64 installed-files check fails and the exception must
+  be re-reviewed rather than restored by assumption. macOS uses a universal
+  archive and still requires both architectures. On macOS, `extraFiles` lands in
+  `Contents/resources`, which matches `process.resourcesPath` on the
+  case-insensitive hosted APFS volumes.
+- **ONNX Runtime 1.28.1 → 1.31.0.** `ort.js` and `ml-native.ts` move to the new
+  library names at the same `resources/onnxruntime/<arch>/` paths.
+- **Renderer serving.** `next-electron-server` is replaced by an in-app `ente://app`
+  protocol handler serving the same ASAR `out/` export. The renderer URL,
+  `#__next` root and preload `triggerCreateUtilityProcess` bridge are unchanged.
+  Preload adds `fs.statBirthtime` only.
+- **ML contracts unchanged.** `ml-worker.ts` is identical. NAPI changes only
+  `init_ort`'s result handling and makes `AssetStore` construction fail on a
+  model-migration error instead of logging it. The external outputs still match
+  `comlink-ml-v1`. All 11 model sizes and SHA-256 pins match the candidate
+  catalog; the only new hashes in `assets.rs` belong to unit-test fixtures. The
+  download host is still `models.ente.com`, and the asset store layout
+  (`<userData>/assets/models/<key>/<file>`) is unchanged. New staged-import and
+  verification-receipt logic is internal.
+- **Build and dependencies.** Electron 42.5.0 → 42.11.18, electron-builder
+  26.15.3 → 26.18.0, zod 4.6.6. libvips stays 8.18.7 (now `-1`, pinned by size and
+  hash) at the same paths. Pacman packages declare an explicit dependency list.
+  The build workflow updates action revisions and removes the macOS ffmpeg-static
+  lipo step, while keeping the publication jobs, checkout/tag evidence and the
+  12-package nightly matrix.
+
+The validator change is limited to resolving the FFmpeg executable from the
+profile in `installed-files` and `media-tools`. This profile authorizes the
+existing 28 native scenarios with unchanged model, signature, runtime, offline
+and upgrade checks. The default archived September 8 baseline (1.7.29-beta)
+exercises the 1.7 → 2.0 installer upgrade. A source review permits testing and
+does not assert that any installed candidate passes.
