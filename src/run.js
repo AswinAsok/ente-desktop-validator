@@ -26,6 +26,7 @@ import {
   signatures,
   shortcuts,
   defaultProfileDirectory,
+  ffmpegExecutable,
 } from "./inspect.js";
 import { preflight, install, stopApp } from "./install.js";
 import { NetworkPolicy } from "./network.js";
@@ -72,12 +73,8 @@ export async function preparePlan(tag, baselineTag) {
   };
 }
 
-async function mediaTools(app) {
-  const ffmpeg = path.join(
-    app.resources,
-    "app.asar.unpacked/node_modules/ffmpeg-static",
-    process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg",
-  );
+async function mediaTools(app, profile) {
+  const ffmpeg = ffmpegExecutable(app.resources, profile, process.platform);
   await command(ffmpeg, [
     "-v",
     "error",
@@ -319,7 +316,7 @@ export async function runScenario(
       session.assertAlive();
       return session.state;
     });
-    await requireCheck("media-tools", () => mediaTools(app));
+    await requireCheck("media-tools", () => mediaTools(app, profile));
     if (scenario.mode === "upgrade")
       await requireCheck("profile-preserved", async () => {
         return verifyUpgradeProfile(profileDirectory, marker);

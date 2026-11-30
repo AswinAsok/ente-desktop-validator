@@ -13,6 +13,16 @@ import {
 } from "./common.js";
 import { versionOf } from "./matrix.js";
 
+// Releases before 2.0.0 ship ffmpeg-static inside the unpacked ASAR; later
+// profiles name their packaged FFmpeg directory relative to resources.
+export function ffmpegExecutable(resources, profile, platform) {
+  return path.join(
+    resources,
+    profile.ffmpegDirectory ?? "app.asar.unpacked/node_modules/ffmpeg-static",
+    platform === "win32" ? "ffmpeg.exe" : "ffmpeg",
+  );
+}
+
 export async function loadProfile(tag) {
   const version = versionOf(tag);
   try {
@@ -201,11 +211,7 @@ export async function inspectInstalled(root, scenario, profile, version) {
     ]);
   }
   await required(
-    path.join(
-      app.resources,
-      "app.asar.unpacked/node_modules/ffmpeg-static",
-      scenario.platform === "win32" ? "ffmpeg.exe" : "ffmpeg",
-    ),
+    ffmpegExecutable(app.resources, profile, scenario.platform),
     profile.ffmpegArchitectures?.[`${scenario.platform}-${scenario.arch}`] ??
       arches,
   );

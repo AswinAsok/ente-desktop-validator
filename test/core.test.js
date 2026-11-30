@@ -29,6 +29,7 @@ import {
   inspectInstalled,
   verifyModels,
   binaryArchitectures,
+  ffmpegExecutable,
 } from "../src/inspect.js";
 import { validateInference, assertEmbedding, runML } from "../src/runtime.js";
 import { inside, deadline } from "../src/common.js";
@@ -632,3 +633,27 @@ test(
     });
   },
 );
+
+test("packaged FFmpeg location follows the reviewed profile", async () => {
+  const legacy = await loadProfile("v1.7.28");
+  assert.equal(
+    ffmpegExecutable("/r", legacy, "win32"),
+    path.join(
+      "/r",
+      "app.asar.unpacked/node_modules/ffmpeg-static",
+      "ffmpeg.exe",
+    ),
+  );
+  const v2 = JSON.parse(
+    await fs.readFile(new URL("../profiles/2.0.0-rc.json", import.meta.url)),
+  );
+  assert.equal(
+    ffmpegExecutable("/r", v2, "linux"),
+    path.join("/r", "ffmpeg", "ffmpeg"),
+  );
+  assert.equal(
+    ffmpegExecutable("/r", v2, "win32"),
+    path.join("/r", "ffmpeg", "ffmpeg.exe"),
+  );
+  assert.deepEqual(v2.ffmpegArchitectures, {});
+});
