@@ -28,7 +28,7 @@ import {
   defaultProfileDirectory,
   ffmpegExecutable,
 } from "./inspect.js";
-import { preflight, install, stopApp } from "./install.js";
+import { preflight, install, stopApp, pacmanAssumeArgs } from "./install.js";
 import { NetworkPolicy } from "./network.js";
 import {
   instrument,
@@ -99,11 +99,11 @@ async function mediaTools(app, profile) {
   else await command("sips", ["--version"]);
   return { ffmpeg: "executed synthetic-frame decode", imageTool: "available" };
 }
-async function cachePackageDependencies(scenario, files) {
+async function cachePackageDependencies(scenario, files, baselineAssumed = []) {
   // Fetch OS dependencies before isolating the machine; the installers themselves
   // run under the restricted policy and must use this package-manager cache.
   if (scenario.platform !== "linux" || scenario.format === "AppImage") return;
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     if (scenario.format === "deb")
       await command(
         "sudo",
@@ -115,9 +115,20 @@ async function cachePackageDependencies(scenario, files) {
         timeout: 600_000,
       });
     if (scenario.format === "pacman")
-      await command("sudo", ["pacman", "-Uw", "--noconfirm", file], {
-        timeout: 600_000,
-      });
+      await command(
+        "sudo",
+        [
+          "pacman",
+          "-Uw",
+          "--noconfirm",
+          // The first file is always the candidate and is resolved strictly.
+          ...(index > 0 ? pacmanAssumeArgs(baselineAssumed) : []),
+          file,
+        ],
+        {
+          timeout: 600_000,
+        },
+      );
   }
 }
 
@@ -211,10 +222,11 @@ export async function runScenario(
       const fixtures = path.join(work, "fixtures");
       for (const fixture of profile.fixtures)
         await download(fixture.url, path.join(fixtures, fixture.name), fixture);
-      await cachePackageDependencies(scenario, [
-        candidate.path,
-        ...(baseline ? [baseline.path] : []),
-      ]);
+      await cachePackageDependencies(
+        scenario,
+        [candidate.path, ...(baseline ? [baseline.path] : [])],
+        plan.baseline?.pacmanAssumeInstalled,
+      );
       return { candidate, baseline, fixtures };
     });
     await requireCheck("network-online", async () => {
@@ -229,6 +241,7 @@ export async function runScenario(
           files.baseline.path,
           work,
           path.join(artifacts, "baseline"),
+          { assumeInstalled: plan.baseline.pacmanAssumeInstalled ?? [] },
         ),
       );
       await fs.mkdir(path.join(artifacts, "baseline"), { recursive: true });

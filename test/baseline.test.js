@@ -176,3 +176,24 @@ test(
     }
   },
 );
+
+test("only the reviewed baseline may assume stale Pacman dependencies", async () => {
+  const { pacmanAssumeArgs } = await import("../src/install.js");
+  const baseline = JSON.parse(
+    await fs.readFile(new URL("../baselines/nightly.json", import.meta.url)),
+  );
+  assert.deepEqual(baseline.pacmanAssumeInstalled, ["http-parser"]);
+  assert.ok(baseline.pacmanAssumeInstalledReason);
+  assert.deepEqual(pacmanAssumeArgs(baseline.pacmanAssumeInstalled), [
+    "--assume-installed",
+    "http-parser",
+  ]);
+  assert.deepEqual(pacmanAssumeArgs(), []);
+  for (const name of ["", "-dd", "a b", "x;rm"])
+    assert.throws(() => pacmanAssumeArgs([name]), /Invalid Pacman/);
+  // Candidate releases carry no such field, so their dependency set stays strict.
+  const profile = JSON.parse(
+    await fs.readFile(new URL("../profiles/2.0.0-rc.json", import.meta.url)),
+  );
+  assert.equal(profile.pacmanAssumeInstalled, undefined);
+});

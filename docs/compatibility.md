@@ -222,3 +222,20 @@ existing 28 native scenarios with unchanged model, signature, runtime, offline
 and upgrade checks. The default archived September 8 baseline (1.7.29-beta)
 exercises the 1.7 → 2.0 installer upgrade. A source review permits testing and
 does not assert that any installed candidate passes.
+
+## Archived baseline: stale Pacman dependency
+
+The archived 1.7.29-beta Pacman packages declare `http-parser`, part of
+electron-builder's default Pacman dependency list at the time. Current Arch and
+Arch Linux ARM repositories no longer provide it, so every Pacman upgrade
+scenario failed while fetching dependencies, before either build was installed.
+Fresh Pacman scenarios for 1.7.31-beta and 2.0.0-rc pass because those builds
+declare an explicit dependency list without it.
+
+`baselines/nightly.json` therefore lists `pacmanAssumeInstalled: ["http-parser"]`
+with its reason. Only the baseline's dependency fetch and `pacman -U` receive
+`--assume-installed http-parser`. The candidate is always fetched and installed
+with its full declared dependency set. Electron bundles its own HTTP parser; the
+baseline must still pass `baseline-launch`, so a dependency it actually needed
+would still fail the scenario. The archived installers, IDs and hashes are
+unchanged. Explicit live baselines carry no such field and stay strict.
